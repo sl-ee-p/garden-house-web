@@ -1,0 +1,63 @@
+# Publishes the review copies on GitHub Pages (the live site is deploy-ftp.yml's):
+#   /            index (.github/pages/index.html on main)
+#   /main/       main, what is live
+#   /model-v2/   design/model-v2, work under review (skipped once the branch is gone)
+# Any push to one of these branches rebuilds both.
+name: Publish site
+
+on:
+  push:
+    branches: [main, "design/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Assemble all versions
+        run: |
+          set -euo pipefail
+          mkdir -p _site/previews
+          git show origin/main:.github/pages/index.html > _site/index.html
+          for pair in main:main model-v2:design/model-v2; do
+            dir=${pair%%:*}; ref=origin/${pair#*:}
+            git rev-parse -q --verify "$ref" > /dev/null || continue
+            mkdir -p "_site/$dir"
+            git archive "$ref" | tar -x -C "_site/$dir" --exclude=.github --exclude=tools --exclude=docs --exclude=README.md --exclude=.gitignore
+            git show "$ref:docs/screenshots/design/signature-dark/desktop-index.jpg" > "_site/previews/$dir.jpg" 2>/dev/null || rm -f "_site/previews/$dir.jpg"
+          done
+          # The github.io copies are previews: keep them out of search results so that
+          # only the production site (techs-gardenhouse.com) is indexed.
+          find _site -name '*.html' -print0 | xargs -0 perl -0pi -e '
+            s{<meta name="robots"[^>]*>}{<meta name="robots" content="noindex, nofollow">}
+              or s{<head>}{<head>\n  <meta name="robots" content="noindex, nofollow">}'
+          printf 'User-agent: *\nDisallow: /\n' > _site/robots.txt
+          touch _site/.nojekyll
+          find _site -maxdepth 2 | sort
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
