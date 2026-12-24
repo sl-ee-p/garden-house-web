@@ -82,7 +82,7 @@ goes into them changes. A full bake takes about 30 minutes on the dev box, a cac
   first, grooves are dotted lines; without the second, hidden webs prick through as dashes.
 - **Tiers.** `high`: relief, halos, `centroid`, pixel ratio up to 2. `low`: none of those, a smaller sky,
   pixel ratio up to 1.5.
-- **Caches.** `js/main.js` and `js/signature.js` ask for `viewer3d.js?v=5` and `sally.glb?v=7`. Raise the number
+- **Caches.** `js/main.js`, `js/signature.js` and `js/arrive.js` ask for `viewer3d.js?v=6` and `sally.glb?v=7`. Raise the number
   when viewer and model change together.
 
 ## Budget

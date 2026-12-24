@@ -31,13 +31,23 @@
     el.className = 'entrance';
     var page = document.createElement('div');
     page.className = 'entrance__page';
+    // the light: a glow that opens from the middle, and the plain colour that closes over it
+    var glow = document.createElement('div');
+    glow.className = 'entrance__glow';
     var light = document.createElement('div');
     light.className = 'entrance__light';
     el.appendChild(page);
     el.appendChild(host);
+    el.appendChild(glow);
     el.appendChild(light);
     document.body.appendChild(el);
-    return { el: el, page: page, light: light };
+    var reach = Math.hypot(window.innerWidth, window.innerHeight) / 100; // the glow is 200px wide
+    function veil(v) {
+      glow.style.opacity = Math.min(1, v / 0.45);
+      glow.style.transform = 'scale(' + (reach * (0.35 + 1.9 * v)).toFixed(3) + ')';
+      light.style.opacity = Math.max(0, (v - 0.3) / 0.7);
+    }
+    return { el: el, page: page, veil: veil };
   }
 
   // The links with data-enter. "box": from the model in its box on the page; "front": from
@@ -99,7 +109,7 @@
       if (!box) parts.el.classList.add('entrance--front');
       viewer.enter({
         box: box,
-        onVeil: function (v) { parts.light.style.opacity = v; },
+        onVeil: parts.veil,
         onEnd: function () { leave(true); }
       });
       walk.timer = window.setTimeout(function () { leave(false); }, 5500);
@@ -228,7 +238,7 @@
     function load() {
       if (!webgl2()) { fail(); return; }
       poster.textContent = EN ? 'Loading the 3D model…' : 'Caricamento del modello 3D…';
-      import('./viewer3d.js?v=5').then(function (mod) {
+      import('./viewer3d.js?v=6').then(function (mod) {
         return mod.mount(host, {
           modelUrl: ROOT + 'assets/model/sally.glb?v=7',
           colors: { structure: '#F5F5F5', panel: '#e9e4db' },
@@ -302,14 +312,14 @@
         host.parentNode.insertBefore(place, host);
         var parts = layer(host);
         parts.el.classList.add('entrance--out');
-        parts.light.style.opacity = 1;
+        parts.veil(1);
         root.classList.remove('arriving');
         ['pointerdown', 'wheel'].forEach(function (e) { parts.el.addEventListener(e, viewer.hasten, { passive: true }); });
         document.addEventListener('keydown', viewer.hasten);
         viewer.arrive({
           box: function () { return place.getBoundingClientRect(); },
           onVeil: function (veil, page) {
-            parts.light.style.opacity = veil;
+            parts.veil(veil);
             parts.page.style.opacity = 1 - page;
           },
           onEnd: function () {

@@ -285,14 +285,15 @@
       function load() {
         if (loading) return loading;
         status.textContent = window.GH_I18N.loading;
-        loading = import('./viewer3d.js?v=5').then(function (mod) {
+        loading = import('./viewer3d.js?v=6').then(function (mod) {
           if (!mod.supported()) throw new Error('webgl');
           return mod.mount(stage, {
             modelUrl: ROOT + 'assets/model/sally.glb?v=7',
             colors: colors,
             label: window.GH_I18N.model + (desc ? desc.textContent : ''),
             base: !base || base.getAttribute('aria-pressed') === 'true',
-            onChange: places ? sync : null
+            onChange: places ? sync : null,
+            ahead: !!window.GH_ARRIVE
           });
         }).then(function (v) {
           viewer = v;

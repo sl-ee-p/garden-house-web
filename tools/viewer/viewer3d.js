@@ -390,14 +390,19 @@ const DOOR_MS = 1100;
 // The handle goes down, the door follows it, and the handle comes back up while the door swings.
 const HANDLE = { angle: MathUtils.degToRad(35), down: 300, lead: 250, rest: [500, 950] };
 // The entrance (`enter`): the camera ends in front of the back wall, `end` metres from `aim`, a
-// point on it straight through the door. `fov` is what it sees by then, `exposure` how bright.
+// point on it straight through the door. `fov` is what it sees by then, `exposure` how bright;
+// on a tall screen it sees at least `across` degrees from side to side, or it would have nothing
+// but wall before it well ahead of the threshold.
 // `startFov` is what it sees at first, when it does not start from the picture on the page.
-const WALK = { aim: [0.34, 1.4, -0.93], end: 0.78, elevation: 2.5, fov: 62, exposure: 1.9, startFov: 46 };
+const WALK = { aim: [0.34, 1.4, -0.93], end: 1.05, elevation: 2.5, fov: 62, across: 46, exposure: 1.9, startFov: 46 };
 // A full screen has many more pixels than the box on the page: at most this many are drawn, on a
 // touch device and elsewhere. (In 0.7 million the Redmi Note 10 Pro keeps 60 frames a second.)
 const WALK_PIXELS = [0.7e6, 2.6e6];
 
 const smooth = (a, b, x) => MathUtils.smoothstep(x, a, b);
+const glide = (a, b, x) => MathUtils.smootherstep(x, a, b); // no jolt at either end
+// how far something has come that gathers speed for the first half of its way and then keeps it
+const depart = (u) => (u < 0.5 ? 8 * u * u * u * (0.5 - u / 2) : u - 0.25) / 0.75;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 /**
@@ -409,9 +414,10 @@ const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
  * after every frame. `options.night` starts in the night state, `options.base`
  * false without the paved base, `options.tier` ('high' or 'low') overrides the
  * automatic choice. `options.onChange({ place, door })` is called when the camera
- * sets off for another place or the door starts to move.
+ * sets off for another place or the door starts to move. `options.ahead`: the way out of the
+ * house follows at once, so its light and its shaders are got ready together with the rest.
  */
-export async function mount(host, { modelUrl, colors, label, turntable = false, onRender = null, night = false, base = true, tier = '', onChange = null }) {
+export async function mount(host, { modelUrl, colors, label, turntable = false, onRender = null, night = false, base = true, tier = '', onChange = null, ahead = false }) {
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
   renderer.toneMapping = NeutralToneMapping; // keeps the finishes' colours close to the brochure's
@@ -1038,6 +1044,7 @@ void main() {
       if (shot || doorNow || !canvas.isConnected) return;
       buildSky('night');
       renderer.initTexture(shared.ghLightOpen.value);
+      if (ahead) return; // the first frames of the way out are under the light: they can do the rest
       for (const part of openParts) part.visible = true;
       renderer.render(scene, camera);
       for (const part of openParts) part.visible = false;
@@ -1058,29 +1065,29 @@ void main() {
       from = { centre: inModel([0, 1.3, WALK.aim[2]]), azimuth: MathUtils.degToRad(7), elevation: MathUtils.degToRad(WALK.elevation), distance };
     }
     const back = Math.abs(from.azimuth) / Math.PI; // 0 in front, 1 behind the house
-    const turned = box ? 1000 + 900 * back : 900;
+    const turned = box ? 1200 + 900 * back : 1050; // ms
     const total = box ? 3200 + 800 * back : 2950;
     // the handle waits until the front has come round far enough to be seen
     let seen = box ? 500 : 450;
-    while (Math.abs(from.azimuth) * (1 - smooth(0, turned, seen)) > 0.85) seen += 10;
+    while (Math.abs(from.azimuth) * (1 - glide(0, turned, seen)) > 0.85) seen += 10;
     const doorOn = seen + (handleNode ? HANDLE.lead : 0);
     const film = (t) => {
       const u = t / total;
-      const gone = (u < 0.5 ? u * u : u - 0.25) / 0.75; // it gathers speed in the first half
-      const turn = smooth(0, turned, t), away = 1 - smooth(0, 900, t);
-      const distance = from.distance * Math.pow(WALK.end / from.distance, gone);
+      const turn = glide(0, turned, t), away = 1 - glide(0, 1000, t);
+      const distance = from.distance * Math.pow(WALK.end / from.distance, depart(u));
       const place = box && box();
+      const lens = Math.min(focalOf(h(), WALK.fov), focalOf(host.clientWidth, WALK.across));
       const focal = place ? focalOf(place.height) : focalOf(h(), WALK.startFov);
       showNight(MathUtils.lerp(night0, 1, smooth(...dusk, t)));
       setNear(touch || distance < 5); // (a phone needs the time, and its pixels are fine enough)
       showHandle(handleAt(t - seen));
       showDoor(ease(MathUtils.clamp((t - doorOn) / DOOR_MS, 0, 1)));
       pose({
-        centre: aim.lerpVectors(from.centre, aimEnd, smooth(0, turned * 1.25, t)),
+        centre: aim.lerpVectors(from.centre, aimEnd, glide(0, turned * 1.25, t)),
         azimuth: from.azimuth * (1 - turn),
         elevation: MathUtils.lerp(from.elevation, MathUtils.degToRad(WALK.elevation), turn),
         distance,
-        focal: focal * Math.pow(focalOf(h(), WALK.fov) / focal, smooth(0.25, 1, u)),
+        focal: focal * Math.pow(lens / focal, glide(0.15, 0.95, u)),
         shift: place ? shiftOf(place).map((x) => x * away) : [0, 0],
       });
       renderer.toneMappingExposure = MathUtils.lerp(WALK.exposure, EXPOSURE, smooth(1, 2.8, distance));
@@ -1099,7 +1106,7 @@ void main() {
       // too few frames for a walk: into the light at once
       if (slowly && stop === total) stop = Math.min(total, t + 450);
       film(t);
-      onVeil(smooth(stop - (stop < total ? 420 : 560), stop - 60, t));
+      onVeil(smooth(stop - (stop < total ? 420 : 680), stop - 50, t));
     }, () => stop, onEnd);
   }
   /** Out again, on the next page: the same walk backwards, from the lit wall to the picture in
@@ -1112,7 +1119,7 @@ void main() {
     roll((t, slowly) => {
       if (slowly) shot.hasten();
       film(total - t);
-      onVeil(1 - smooth(60, 560, t), smooth(total - 900, total - 100, t));
+      onVeil(1 - smooth(50, 680, t), smooth(total - 900, total - 100, t));
     }, () => total, () => { showNight(nightGoal); onEnd(); });
   }
   /** Back in the box, once the canvas is there again: the shut house, as it was at first. */
@@ -1373,6 +1380,13 @@ void main() {
   api.setColors(colors);
   // all the shaders at once, so the browser can compile them side by side
   renderer.compile(scene, camera);
+  if (ahead) {
+    loadOpenLight();
+    buildSky('night');
+    setNear(true);
+    renderer.compile(scene, camera);
+    setNear(false);
+  }
   host.appendChild(canvas);
   canvas.style.width = '100%';
   canvas.style.height = '100%';

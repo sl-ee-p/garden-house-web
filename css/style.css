@@ -491,7 +491,9 @@ strong { font-weight: 600; }
 .entrance > * { position: absolute; inset: 0; }
 .entrance > .configurator__viewer-stage { position: absolute; aspect-ratio: auto; }
 .entrance__page { background: #0a0a0a; animation: entrance-in .45s ease-out backwards; }
-.entrance__light { background: var(--light); opacity: 0; pointer-events: none; }
+.entrance__light { background: var(--light); opacity: 0; pointer-events: none; will-change: opacity; }
+/* drawn small and scaled up: a soft gradient loses nothing, and the phone has no screen-sized picture to keep */
+.entrance > .entrance__glow { inset: auto; left: calc(50% - 100px); top: calc(50% - 100px); width: 200px; height: 200px; opacity: 0; pointer-events: none; will-change: transform, opacity; background: radial-gradient(closest-side, var(--light) 30%, color-mix(in srgb, var(--light) 72%, transparent) 55%, transparent); }
 .entrance--front .entrance__page { animation-duration: .22s; }
 .entrance--front > [data-showcase-canvas] { animation: entrance-in .45s .2s ease-out backwards; }
 .entrance--out .entrance__page { animation: none; }

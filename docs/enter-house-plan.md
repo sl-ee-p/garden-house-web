@@ -187,3 +187,22 @@ level, model in its box, same scroll position (the closing section, if the visit
   face took its tilt from a sliver; samples now lie on the real surface (`prep/atlas.mjs`). `feat/model-v3` alone has it too.
 
 Not verified: Safari and iPhone, a desktop with a real graphics card, a phone weaker than the Redmi.
+
+## 9. Second pass on the motion (2026-12-24, on the preview, not live)
+
+| | First version | Second |
+| --- | --- | --- |
+| Seconds with nothing but bare wall in view, phone, each way | 0.58 | 0 |
+| Same, wide screen | 0.17 | 0 |
+| Biggest jolt of the turn / of the approach (change of acceleration) | 2.3 / 0.4 | 0.3 / 0.04 |
+
+- **Lens and distance:** on a tall screen the lens opens to at least 46 degrees across, and the camera stops 1.05 m from the wall
+  instead of 0.78: ceiling, floor and corner of the room stay in view.
+- **Easing:** everything starts and stops without a jolt (`glide`, `depart`). The length is the same.
+- **Light:** it opens from the middle as a glow, then closes over; on the way out it draws back. The glow is a 200 px
+  picture scaled up, which costs a phone next to nothing.
+- **Behind the light:** the viewer is asked for before the page is read (`js/arrive.js`), and the light and shaders of the way out are
+  prepared with the model (`ahead`). Not proven: headless Chromium spends its time drawing in software and shows no gain; measure on a phone.
+
+To do with the Redmi unlocked: frame rate, how long the plain light really lasts, and whether the lighter model leaves room for a
+sharper picture (`WALK_PIXELS`).
